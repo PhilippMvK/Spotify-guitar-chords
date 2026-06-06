@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Spotify Gitarrenakkorde</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#1DB954">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Gitarrenakkorde">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --green: #1DB954;
+      --green-light: #1ed760;
+      --bg: #121212;
+      --surface: #181818;
+      --surface2: #282828;
+      --border: #333;
+      --text: #FFFFFF;
+      --text2: #B3B3B3;
+      --text3: #535353;
+      --radius: 8px;
+    }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Header ── */
+    header {
+      background: rgba(0,0,0,0.7);
+      backdrop-filter: blur(20px);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      border-bottom: 1px solid var(--border);
+    }
+    .logo { display: flex; align-items: center; gap: 10px; font-size: 1.15rem; font-weight: 700; }
+    .logo svg { color: var(--green); flex-shrink: 0; }
+    #user-info { margin-left: auto; display: none; align-items: center; gap: 10px; }
+    #user-name { color: var(--text2); font-size: 0.875rem; }
+
+    /* ── Screens ── */
+    .screen { display: none; min-height: calc(100vh - 57px); }
+    .screen.active { display: flex; }
+
+    /* ── Setup ── */
+    #setup-screen {
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+    }
+    .setup-card {
+      background: var(--surface);
+      border-radius: 16px;
+      padding: 40px;
+      max-width: 480px;
+      width: 100%;
+      text-align: center;
+    }
+    .setup-icon { color: var(--green); margin-bottom: 20px; }
+    .setup-card h2 { font-size: 1.75rem; margin-bottom: 8px; }
+    .setup-card > p { color: var(--text2); margin-bottom: 28px; line-height: 1.6; }
+    .input-group { text-align: left; margin-bottom: 20px; }
+    .input-group label {
+      display: block;
+      color: var(--text2);
+      font-size: 0.8rem;
+      margin-bottom: 7px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+    .input-group input {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      color: var(--text);
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .input-group input:focus { border-color: var(--green); }
+    .hint { font-size: 0.78rem; color: var(--text3); margin-top: 20px; line-height: 1.7; }
+    .hint a { color: var(--green); text-decoration: none; }
+    .hint code { background: var(--surface2); padding: 2px 6px; border-radius: 4px; font-family: monospace; }
+    .error-msg { color: #f44; font-size: 0.875rem; margin-top: 12px; }
+
+    /* ── Buttons ── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 13px 26px;
+      border-radius: 500px;
+      border: none;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: all 0.15s;
+      text-decoration: none;
+    }
+    .btn-primary { background: var(--green); color: #000; width: 100%; justify-content: center; }
+    .btn-primary:hover { background: var(--green-light); transform: scale(1.02); }
+    .btn-secondary { background: transparent; color: var(--text); border: 1px solid var(--border); padding: 8px 16px; font-size: 0.82rem; }
+    .btn-secondary:hover { border-color: var(--text); }
+
+    /* ── Main Screen ── */
+    #main-screen { flex-direction: column; }
+    .main-content { display: flex; flex: 1; min-height: 0; }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      width: 270px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      flex-shrink: 0;
+    }
+    .sidebar-header { padding: 18px 16px 10px; }
+    .sidebar-header h3 {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: var(--text2);
+      font-weight: 700;
+    }
+    .playlist-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 9px 16px;
+      cursor: pointer;
+      border-radius: 6px;
+      margin: 1px 8px;
+      transition: background 0.12s;
+    }
+    .playlist-item:hover { background: var(--surface2); }
+    .playlist-item.active { background: var(--surface2); }
+    .playlist-img {
+      width: 44px; height: 44px;
+      border-radius: 4px;
+      object-fit: cover;
+      background: var(--surface2);
+      flex-shrink: 0;
+    }
+    .playlist-info { overflow: hidden; min-width: 0; }
+    .playlist-name { font-size: 0.875rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .playlist-meta { font-size: 0.72rem; color: var(--text2); margin-top: 2px; }
+
+    /* ── Content ── */
+    .content { flex: 1; overflow-y: auto; padding: 28px; }
+    .tracks-header { margin-bottom: 22px; }
+    .tracks-header h2 { font-size: 1.55rem; font-weight: 700; }
+    .tracks-header p { color: var(--text2); margin-top: 4px; font-size: 0.875rem; }
+
+    /* ── Track list ── */
+    .track-list { display: flex; flex-direction: column; }
+    .track-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 9px 12px;
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+    .track-row:hover { background: var(--surface2); }
+    .track-row.active { background: var(--surface2); }
+    .track-num { width: 22px; text-align: right; color: var(--text3); font-size: 0.875rem; flex-shrink: 0; }
+    .track-thumb { width: 40px; height: 40px; border-radius: 4px; object-fit: cover; background: var(--surface2); flex-shrink: 0; }
+    .track-info { flex: 1; min-width: 0; }
+    .track-name { font-size: 0.9rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .track-artist { font-size: 0.78rem; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+    .track-key-badge {
+      font-size: 0.75rem;
+      color: var(--green);
+      background: rgba(29,185,84,0.12);
+      padding: 3px 9px;
+      border-radius: 4px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* ── Chord Panel ── */
+    .backdrop {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.55);
+      z-index: 199;
+      display: none;
+    }
+    .backdrop.open { display: block; }
+    .chord-panel {
+      position: fixed; right: 0; top: 0; bottom: 0;
+      width: min(580px, 100vw);
+      background: var(--bg);
+      border-left: 1px solid var(--border);
+      overflow-y: auto;
+      transform: translateX(100%);
+      transition: transform 0.28s ease;
+      z-index: 200;
+    }
+    .chord-panel.open { transform: translateX(0); }
+    .panel-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: var(--surface);
+      position: sticky; top: 0; z-index: 10;
+    }
+    .panel-close {
+      background: none; border: none; color: var(--text2);
+      cursor: pointer; font-size: 1.6rem; line-height: 1;
+      padding: 2px 6px; border-radius: 50%;
+      transition: color 0.15s, background 0.15s;
+    }
+    .panel-close:hover { color: var(--text); background: var(--surface2); }
+    .panel-title { flex: 1; min-width: 0; }
+    .panel-title h3 { font-size: 1rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .panel-title p { font-size: 0.8rem; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .panel-body { padding: 24px; }
+
+    /* ── Chord Content ── */
+    .key-badge {
+      display: inline-flex; align-items: center; gap: 12px;
+      background: rgba(29,185,84,0.12);
+      border: 1px solid rgba(29,185,84,0.4);
+      border-radius: var(--radius);
+      padding: 14px 20px;
+      margin-bottom: 22px;
+    }
+    .key-name { font-size: 1.5rem; font-weight: 800; color: var(--green); }
+    .key-label { font-size: 0.8rem; color: var(--text2); }
+    .meta-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 26px; }
+    .meta-chip {
+      background: var(--surface);
+      border-radius: 20px;
+      padding: 6px 13px;
+      font-size: 0.78rem;
+      color: var(--text2);
+      border: 1px solid var(--border);
+    }
+    .meta-chip strong { color: var(--text); font-weight: 600; }
+    .section-label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: var(--text2);
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+    .chord-grid { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 30px; }
+    .chord-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 10px 8px;
+      text-align: center;
+      transition: border-color 0.15s, transform 0.15s;
+      cursor: default;
+    }
+    .chord-card:hover { border-color: var(--green); transform: translateY(-2px); }
+    .chord-card-name { font-size: 0.875rem; font-weight: 700; margin-bottom: 6px; }
+    .chord-card-role { font-size: 0.68rem; color: var(--text3); margin-top: 5px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .no-diagram-placeholder {
+      width: 100px; height: 120px;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--text3); font-size: 0.72rem;
+    }
+
+    /* ── Progressions ── */
+    .progressions { display: flex; flex-direction: column; gap: 10px; margin-bottom: 24px; }
+    .prog-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+    .prog-name { font-size: 0.72rem; color: var(--green); text-transform: uppercase; letter-spacing: 0.8px; font-weight: 700; margin-bottom: 9px; }
+    .prog-chords { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+    .prog-chord {
+      background: var(--surface2);
+      border-radius: 6px;
+      padding: 6px 13px;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+    .prog-arrow { color: var(--text3); font-size: 0.9rem; }
+
+    /* ── Loading / Empty ── */
+    .loading { display: flex; align-items: center; justify-content: center; padding: 60px 24px; color: var(--text2); gap: 12px; }
+    .spinner {
+      width: 22px; height: 22px;
+      border: 2px solid var(--surface2);
+      border-top-color: var(--green);
+      border-radius: 50%;
+      animation: spin 0.65s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .empty-state { text-align: center; padding: 70px 24px; color: var(--text2); }
+    .empty-state h3 { color: var(--text); font-size: 1.1rem; margin-bottom: 8px; }
+    .empty-state p { font-size: 0.875rem; line-height: 1.6; }
+
+    @media (max-width: 700px) {
+      .main-content { flex-direction: column; }
+      .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); max-height: 190px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/>
+    </svg>
+    Gitarrenakkorde
+  </div>
+  <div id="user-info">
+    <span id="user-name"></span>
+    <button class="btn btn-secondary" onclick="logout()">Abmelden</button>
+  </div>
+</header>
+
+<!-- ── Setup Screen ── -->
+<div id="setup-screen" class="screen active">
+  <div class="setup-card">
+    <svg class="setup-icon" width="52" height="52" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/>
+    </svg>
+    <h2>Spotify Gitarrenakkorde</h2>
+    <p>Verbinde deinen Spotify-Account und erhalte sofort Gitarrenakkorde für alle Songs deiner Playlists.</p>
+
+    <div class="input-group">
+      <label>Spotify Client ID</label>
+      <input type="text" id="client-id-input" placeholder="z.B. a1b2c3d4e5f6..." autocomplete="off" spellcheck="false" />
+    </div>
+
+    <button class="btn btn-primary" onclick="startLogin()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/>
+      </svg>
+      Mit Spotify anmelden
+    </button>
+
+    <p class="hint">
+      Du brauchst eine kostenlose <a href="https://developer.spotify.com/dashboard" target="_blank">Spotify Developer App</a>.<br>
+      Füge diese URL als Redirect URI ein:<br>
+      <code id="redirect-hint"></code>
+    </p>
+    <div id="setup-error" class="error-msg" style="display:none;"></div>
+  </div>
+</div>
+
+<!-- ── Main Screen ── -->
+<div id="main-screen" class="screen">
+  <div class="main-content">
+    <div class="sidebar">
+      <div class="sidebar-header"><h3>Deine Playlists</h3></div>
+      <div id="playlist-list">
+        <div class="loading"><div class="spinner"></div> Lädt…</div>
+      </div>
+    </div>
+    <div class="content" id="track-content">
+      <div class="empty-state">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="var(--text3)" style="margin-bottom:16px;">
+          <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>
+        </svg>
+        <h3>Wähle eine Playlist</h3>
+        <p>Klicke links auf eine Playlist,<br>um die Songs zu sehen.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Chord Panel ── -->
+<div class="backdrop" id="backdrop" onclick="closePanel()"></div>
+<div class="chord-panel" id="chord-panel">
+  <div class="panel-header">
+    <button class="panel-close" onclick="closePanel()">×</button>
+    <div class="panel-title">
+      <h3 id="panel-track-name">Song</h3>
+      <p id="panel-artist-name">Künstler</p>
+    </div>
+  </div>
+  <div class="panel-body" id="panel-body">
+    <div class="loading"><div class="spinner"></div> Lade Akkorde…</div>
+  </div>
+</div>
+
+<script>
+// ─── Chord Database ─────────────────────────────────────────────────────────
+// frets[0..5] = low E → high e; 0 = open, -1 = muted, >0 = fret position in diagram
+// baseFret: which absolute fret the diagram starts at
+// barres: [{fret, from, to}] — fret is 1-indexed within diagram, from/to are string indices
+const CHORD_DB = {
+  'C':   { frets:[-1,3,2,0,1,0], baseFret:1 },
+  'C#':  { frets:[-1,1,3,3,3,1], baseFret:4, barres:[{fret:1,from:1,to:5}] },
+  'Db':  { frets:[-1,1,3,3,3,1], baseFret:4, barres:[{fret:1,from:1,to:5}] },
+  'D':   { frets:[-1,-1,0,2,3,2], baseFret:1 },
+  'D#':  { frets:[-1,1,3,3,3,1], baseFret:6, barres:[{fret:1,from:1,to:5}] },
+  'Eb':  { frets:[-1,1,3,3,3,1], baseFret:6, barres:[{fret:1,from:1,to:5}] },
+  'E':   { frets:[0,2,2,1,0,0], baseFret:1 },
+  'F':   { frets:[1,3,3,2,1,1], baseFret:1, barres:[{fret:1,from:0,to:5}] },
+  'F#':  { frets:[1,3,3,2,1,1], baseFret:2, barres:[{fret:1,from:0,to:5}] },
+  'Gb':  { frets:[1,3,3,2,1,1], baseFret:2, barres:[{fret:1,from:0,to:5}] },
+  'G':   { frets:[3,2,0,0,0,3], baseFret:1 },
+  'G#':  { frets:[1,3,3,2,1,1], baseFret:4, barres:[{fret:1,from:0,to:5}] },
+  'Ab':  { frets:[1,3,3,2,1,1], baseFret:4, barres:[{fret:1,from:0,to:5}] },
+  'A':   { frets:[-1,0,2,2,2,0], baseFret:1 },
+  'A#':  { frets:[-1,1,3,3,3,1], baseFret:1, barres:[{fret:1,from:1,to:5}] },
+  'Bb':  { frets:[-1,1,3,3,3,1], baseFret:1, barres:[{fret:1,from:1,to:5}] },
+  'B':   { frets:[-1,1,3,3,3,1], baseFret:2, barres:[{fret:1,from:1,to:5}] },
+  'Cm':  { frets:[-1,1,3,3,2,1], baseFret:3, barres:[{fret:1,from:1,to:5}] },
+  'C#m': { frets:[-1,1,3,3,2,1], baseFret:4, barres:[{fret:1,from:1,to:5}] },
+  'Dbm': { frets:[-1,1,3,3,2,1], baseFret:4, barres:[{fret:1,from:1,to:5}] },
+  'Dm':  { frets:[-1,-1,0,2,3,1], baseFret:1 },
+  'D#m': { frets:[-1,1,3,3,2,1], baseFret:6, barres:[{fret:1,from:1,to:5}] },
+  'Ebm': { frets:[-1,1,3,3,2,1], baseFret:6, barres:[{fret:1,from:1,to:5}] },
+  'Em':  { frets:[0,2,2,0,0,0], baseFret:1 },
+  'Fm':  { frets:[1,3,3,1,1,1], baseFret:1, barres:[{fret:1,from:0,to:5}] },
+  'F#m': { frets:[1,3,3,1,1,1], baseFret:2, barres:[{fret:1,from:0,to:5}] },
+  'Gbm': { frets:[1,3,3,1,1,1], baseFret:2, barres:[{fret:1,from:0,to:5}] },
+  'Gm':  { frets:[1,3,3,1,1,1], baseFret:3, barres:[{fret:1,from:0,to:5}] },
+  'G#m': { frets:[1,3,3,1,1,1], baseFret:4, barres:[{fret:1,from:0,to:5}] },
+  'Abm': { frets:[1,3,3,1,1,1], baseFret:4, barres:[{fret:1,from:0,to:5}] },
+  'Am':  { frets:[-1,0,2,2,1,0], baseFret:1 },
+  'A#m': { frets:[-1,1,3,3,2,1], baseFret:1, barres:[{fret:1,from:1,to:5}] },
+  'Bbm': { frets:[-1,1,3,3,2,1], baseFret:1, barres:[{fret:1,from:1,to:5}] },
+  'Bm':  { frets:[-1,1,3,3,2,1], baseFret:2, barres:[{fret:1,from:1,to:5}] },
+};
+
+// ─── Music Theory ───────────────────────────────────────────────────────────
+const NOTES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+
+// Major: diatonic intervals + qualities (I ii iii IV V vi vii→simplified to min)
+const MAJ_INTERVALS = [0,2,4,5,7,9,11];
+const MAJ_QUAL      = ['','m','m','','','m','m'];
+const MAJ_ROLES     = ['I','ii','iii','IV','V','vi','vii'];
+// Natural minor: i ii° III iv v VI VII
+const MIN_INTERVALS = [0,2,3,5,7,8,10];
+const MIN_QUAL      = ['m','m','','m','m','',''];
+const MIN_ROLES     = ['i','ii','III','iv','v','VI','VII'];
+
+function getDiatonicChords(root, mode) {
+  const r = NOTES.indexOf(root);
+  const intervals = mode === 1 ? MAJ_INTERVALS : MIN_INTERVALS;
+  const quals     = mode === 1 ? MAJ_QUAL      : MIN_QUAL;
+  const roles     = mode === 1 ? MAJ_ROLES     : MIN_ROLES;
+  return intervals.map((iv, i) => ({
+    chord: NOTES[(r + iv) % 12] + quals[i],
+    role:  roles[i],
+  }));
+}
+
+function getProgressions(root, mode) {
+  const ch = getDiatonicChords(root, mode);
+  if (mode === 1) {
+    const [I,,iii,IV,V,vi] = ch;
+    return [
+      { name: 'Pop  I – V – vi – IV',    chords: [I.chord, V.chord, vi.chord, IV.chord] },
+      { name: 'Rock  I – IV – V',        chords: [I.chord, IV.chord, V.chord] },
+      { name: '50er  I – vi – IV – V',   chords: [I.chord, vi.chord, IV.chord, V.chord] },
+      { name: 'Canon  I – V – vi – iii – IV', chords: [I.chord, V.chord, vi.chord, iii.chord, IV.chord] },
+    ];
+  } else {
+    const [i,,III,iv,v,VI,VII] = ch;
+    return [
+      { name: 'Minor Pop  i – VII – VI – VII', chords: [i.chord, VII.chord, VI.chord, VII.chord] },
+      { name: 'Andalusisch  i – VII – VI – V', chords: [i.chord, VII.chord, VI.chord, v.chord] },
+      { name: 'Minor Blues  i – iv – v',       chords: [i.chord, iv.chord, v.chord] },
+      { name: 'Klassisch  i – iv – V – i',     chords: [i.chord, iv.chord, v.chord, i.chord] },
+    ];
+  }
+}
+
+function tempoLabel(bpm) {
+  if (bpm < 60)  return 'Sehr langsam';
+  if (bpm < 76)  return 'Langsam (Adagio)';
+  if (bpm < 108) return 'Moderat (Andante)';
+  if (bpm < 120) return 'Mäßig schnell';
+  if (bpm < 156) return 'Schnell (Allegro)';
+  return 'Sehr schnell (Presto)';
+}
+
+// ─── SVG Chord Diagram ──────────────────────────────────────────────────────
+function chordSVG(name) {
+  const d = CHORD_DB[name];
+  if (!d) return `<div class="no-diagram-placeholder">${name}</div>`;
+
+  const W = 104, H = 124;
+  const top = 30, left = 16, right = 16, bottom = 14;
+  const gW = W - left - right;   // inner grid width
+  const gH = H - top - bottom;   // inner grid height
+  const N_STRINGS = 6, N_FRETS = 5;
+  const sGap = gW / (N_STRINGS - 1);
+  const fGap = gH / N_FRETS;
+  const nutH = d.baseFret === 1 ? 4 : 0;  // nut thickness at top of grid
+
+  const els = [];
+
+  // Nut or fret-number label
+  if (nutH > 0) {
+    els.push(`<rect x="${left-2}" y="${top}" width="${gW+4}" height="${nutH}" rx="1.5" fill="#fff"/>`);
+  } else {
+    els.push(`<text x="${left-5}" y="${top + fGap*0.65}" font-size="8.5" fill="#888" text-anchor="end" font-family="sans-serif">${d.baseFret}fr</text>`);
+  }
+
+  // Fret lines
+  for (let f = 0; f <= N_FRETS; f++) {
+    const y = top + nutH + f * fGap;
+    els.push(`<line x1="${left}" y1="${y}" x2="${left+gW}" y2="${y}" stroke="#3a3a3a" stroke-width="1"/>`);
+  }
+
+  // String lines
+  for (let s = 0; s < N_STRINGS; s++) {
+    const x = left + s * sGap;
+    els.push(`<line x1="${x}" y1="${top+nutH}" x2="${x}" y2="${top+nutH+N_FRETS*fGap}" stroke="#555" stroke-width="1.5"/>`);
+  }
+
+  // Barres
+  if (d.barres) {
+    for (const b of d.barres) {
+      const cy = top + nutH + (b.fret - 0.5) * fGap;
+      const x1 = left + b.from * sGap - 5;
+      const x2 = left + b.to   * sGap + 5;
+      els.push(`<rect x="${x1}" y="${cy-5}" width="${x2-x1}" height="10" rx="5" fill="#1DB954"/>`);
+    }
+  }
+
+  // Dots and open/mute markers
+  for (let s = 0; s < N_STRINGS; s++) {
+    const f = d.frets[s];
+    const x = left + s * sGap;
+    if (f === -1) {
+      // Muted X
+      const y = top - 11;
+      els.push(`<line x1="${x-4}" y1="${y-4}" x2="${x+4}" y2="${y+4}" stroke="#666" stroke-width="1.5" stroke-linecap="round"/>`);
+      els.push(`<line x1="${x+4}" y1="${y-4}" x2="${x-4}" y2="${y+4}" stroke="#666" stroke-width="1.5" stroke-linecap="round"/>`);
+    } else if (f === 0) {
+      // Open O
+      els.push(`<circle cx="${x}" cy="${top-10}" r="4" fill="none" stroke="#888" stroke-width="1.5"/>`);
+    } else {
+      // Check if covered by barre
+      let covered = false;
+      if (d.barres) {
+        for (const b of d.barres) {
+          if (b.fret === f && s >= b.from && s <= b.to) { covered = true; break; }
+        }
+      }
+      if (!covered) {
+        const cy = top + nutH + (f - 0.5) * fGap;
+        els.push(`<circle cx="${x}" cy="${cy}" r="6.5" fill="#1DB954"/>`);
+      }
+    }
+  }
+
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${els.join('')}</svg>`;
+}
+
+// ─── Spotify PKCE Auth ──────────────────────────────────────────────────────
+const SCOPES = 'playlist-read-private playlist-read-collaborative user-read-private';
+let clientId = '', accessToken = null, tokenExpiry = 0, refreshTok = null;
+
+function randStr(n) {
+  const a = new Uint8Array(n);
+  crypto.getRandomValues(a);
+  return btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'').slice(0,n);
+}
+
+async function sha256b64(s) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
+}
+
+function redirectUri() {
+  const p = window.location.pathname.replace(/\/[^/]*$/, '/');
+  return window.location.origin + p;
+}
+
+async function startLogin() {
+  const id = document.getElementById('client-id-input').value.trim();
+  if (!id) { showSetupError('Bitte gib deine Spotify Client ID ein.'); return; }
+  clientId = id;
+  localStorage.setItem('sp_client_id', clientId);
+
+  const verifier = randStr(64);
+  const challenge = await sha256b64(verifier);
+  const state = randStr(16);
+  sessionStorage.setItem('sp_verifier', verifier);
+  sessionStorage.setItem('sp_state', state);
+
+  const params = new URLSearchParams({
+    client_id: clientId, response_type: 'code',
+    redirect_uri: redirectUri(), scope: SCOPES,
+    state, code_challenge_method: 'S256', code_challenge: challenge,
+  });
+  window.location.href = 'https://accounts.spotify.com/authorize?' + params;
+}
+
+async function handleCallback(code, state) {
+  if (state !== sessionStorage.getItem('sp_state')) { showSetupError('Sicherheitsfehler (state mismatch).'); return; }
+  const verifier = sessionStorage.getItem('sp_verifier');
+  const res = await fetch('https://accounts.spotify.com/api/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'authorization_code', code,
+      redirect_uri: redirectUri(), client_id: clientId, code_verifier: verifier,
+    }),
+  });
+  if (!res.ok) { showSetupError('Anmeldung fehlgeschlagen. Prüfe deine Client ID und Redirect URI.'); return; }
+  saveTokens(await res.json());
+  window.history.replaceState({}, '', window.location.pathname);
+  await enterApp();
+}
+
+async function doRefresh() {
+  if (!refreshTok) return false;
+  const res = await fetch('https://accounts.spotify.com/api/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshTok, client_id: clientId }),
+  });
+  if (!res.ok) return false;
+  saveTokens(await res.json());
+  return true;
+}
+
+function saveTokens(d) {
+  accessToken = d.access_token;
+  tokenExpiry = Date.now() + (d.expires_in - 60) * 1000;
+  if (d.refresh_token) refreshTok = d.refresh_token;
+  localStorage.setItem('sp_token', accessToken);
+  localStorage.setItem('sp_expiry', tokenExpiry);
+  if (refreshTok) localStorage.setItem('sp_refresh', refreshTok);
+}
+
+function loadTokens() {
+  clientId    = localStorage.getItem('sp_client_id') || '';
+  accessToken = localStorage.getItem('sp_token');
+  tokenExpiry = parseInt(localStorage.getItem('sp_expiry') || '0');
+  refreshTok  = localStorage.getItem('sp_refresh');
+}
+
+function logout() {
+  ['sp_token','sp_expiry','sp_refresh'].forEach(k => localStorage.removeItem(k));
+  accessToken = null; refreshTok = null;
+  showScreen('setup-screen');
+  document.getElementById('user-info').style.display = 'none';
+}
+
+// ─── Spotify API ────────────────────────────────────────────────────────────
+async function api(path) {
+  if (Date.now() > tokenExpiry) {
+    const ok = await doRefresh();
+    if (!ok) { logout(); return null; }
+  }
+  const r = await fetch('https://api.spotify.com/v1' + path, {
+    headers: { Authorization: 'Bearer ' + accessToken },
+  });
+  if (r.status === 401) { logout(); return null; }
+  if (!r.ok) return null;
+  return r.json();
+}
+
+// Batch load audio features, up to 100 IDs per request
+const featCache = {};
+async function loadFeatures(ids) {
+  const missing = ids.filter(id => !featCache[id]);
+  for (let i = 0; i < missing.length; i += 100) {
+    const batch = missing.slice(i, i + 100);
+    const d = await api('/audio-features?ids=' + batch.join(','));
+    if (d?.audio_features) d.audio_features.forEach(f => { if (f) featCache[f.id] = f; });
+  }
+}
+
+// ─── UI helpers ─────────────────────────────────────────────────────────────
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function showSetupError(msg) {
+  const el = document.getElementById('setup-error');
+  el.textContent = msg; el.style.display = 'block';
+}
+
+function openPanel()  { document.getElementById('chord-panel').classList.add('open'); document.getElementById('backdrop').classList.add('open'); }
+function closePanel() { document.getElementById('chord-panel').classList.remove('open'); document.getElementById('backdrop').classList.remove('open'); }
+
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function escAttr(s) { return String(s).replace(/'/g,'&#39;'); }
+
+// ─── App Flow ───────────────────────────────────────────────────────────────
+async function enterApp() {
+  showScreen('main-screen');
+  const me = await api('/me');
+  if (me) {
+    document.getElementById('user-name').textContent = me.display_name || me.id;
+    document.getElementById('user-info').style.display = 'flex';
+  }
+  loadPlaylists();
+}
+
+async function loadPlaylists() {
+  const el = document.getElementById('playlist-list');
+  el.innerHTML = '<div class="loading"><div class="spinner"></div> Lädt…</div>';
+  const d = await api('/me/playlists?limit=50');
+  if (!d?.items) { el.innerHTML = '<div class="empty-state"><p>Fehler beim Laden.</p></div>'; return; }
+  el.innerHTML = d.items.map(pl => `
+    <div class="playlist-item" onclick="loadPlaylist('${esc(pl.id)}', this)">
+      <img class="playlist-img" src="${esc(pl.images?.[0]?.url||'')}" onerror="this.src='';this.style.background='var(--surface2)'" alt="">
+      <div class="playlist-info">
+        <div class="playlist-name">${esc(pl.name)}</div>
+        <div class="playlist-meta">${pl.tracks.total} Songs</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function loadPlaylist(id, itemEl) {
+  document.querySelectorAll('.playlist-item').forEach(e => e.classList.remove('active'));
+  itemEl.classList.add('active');
+
+  const content = document.getElementById('track-content');
+  content.innerHTML = '<div class="loading"><div class="spinner"></div> Lädt Songs…</div>';
+
+  // Paginate tracks (max 200)
+  let tracks = [], url = `/playlists/${id}/tracks?limit=50&fields=items(track(id,name,artists,album(images))),next,total`;
+  while (url && tracks.length < 200) {
+    const d = await api(url);
+    if (!d) break;
+    tracks.push(...d.items.filter(i => i.track?.id));
+    url = d.next ? d.next.replace('https://api.spotify.com/v1','') : null;
+  }
+
+  await loadFeatures(tracks.map(t => t.track.id));
+  renderTracks(tracks);
+}
+
+function renderTracks(items) {
+  const content = document.getElementById('track-content');
+  if (!items.length) {
+    content.innerHTML = '<div class="empty-state"><h3>Keine Songs</h3><p>Diese Playlist ist leer.</p></div>';
+    return;
+  }
+  const rows = items.map((item, i) => {
+    const t   = item.track;
+    const f   = featCache[t.id];
+    const key = f && f.key >= 0 ? NOTES[f.key] + ' ' + (f.mode===1?'Dur':'Moll') : '';
+    const img = t.album?.images?.[2]?.url || t.album?.images?.[0]?.url || '';
+    const art = t.artists.map(a => esc(a.name)).join(', ');
+    return `
+      <div class="track-row" onclick="showChords('${esc(t.id)}','${escAttr(t.name)}','${escAttr(t.artists.map(a=>a.name).join(', '))}','${escAttr(img)}')">
+        <span class="track-num">${i+1}</span>
+        <img class="track-thumb" src="${esc(img)}" onerror="this.src='';this.style.background='var(--surface2)'" alt="">
+        <div class="track-info">
+          <div class="track-name">${esc(t.name)}</div>
+          <div class="track-artist">${art}</div>
+        </div>
+        ${key ? `<span class="track-key-badge">${esc(key)}</span>` : ''}
+      </div>`;
+  }).join('');
+  content.innerHTML = `
+    <div class="tracks-header">
+      <h2>Songs</h2>
+      <p>${items.length} Songs — klicke einen an, um die Gitarrenakkorde zu sehen</p>
+    </div>
+    <div class="track-list">${rows}</div>`;
+}
+
+async function showChords(trackId, name, artist, img) {
+  document.getElementById('panel-track-name').textContent = name;
+  document.getElementById('panel-artist-name').textContent = artist;
+  document.getElementById('panel-body').innerHTML = '<div class="loading"><div class="spinner"></div> Lade Akkorde…</div>';
+  openPanel();
+
+  if (!featCache[trackId]) {
+    await loadFeatures([trackId]);
+  }
+  const f = featCache[trackId];
+  if (!f || f.key < 0) {
+    document.getElementById('panel-body').innerHTML = '<div class="empty-state"><h3>Keine Daten</h3><p>Spotify hat für diesen Song keine Tonart-Analyse.</p></div>';
+    return;
+  }
+  renderChordPanel(f, img);
+}
+
+function renderChordPanel(f, img) {
+  const root  = NOTES[f.key];
+  const mode  = f.mode;
+  const modeLabel = mode === 1 ? 'Dur (Major)' : 'Moll (Minor)';
+  const diat  = getDiatonicChords(root, mode);
+  const progs = getProgressions(root, mode);
+  const bpm   = Math.round(f.tempo);
+
+  const meta = `
+    <div class="meta-row">
+      <div class="meta-chip"><strong>${bpm} BPM</strong> — ${esc(tempoLabel(bpm))}</div>
+      <div class="meta-chip">Takt: <strong>${f.time_signature || 4}/4</strong></div>
+      <div class="meta-chip">Energie: <strong>${Math.round(f.energy * 100)}%</strong></div>
+      <div class="meta-chip">Tanzbarkeit: <strong>${Math.round(f.danceability * 100)}%</strong></div>
+    </div>`;
+
+  const keyBadge = `
+    <div class="key-badge">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="#1DB954" style="flex-shrink:0">
+        <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>
+      </svg>
+      <div>
+        <div class="key-name">${esc(root)} ${esc(mode===1?'Dur':'Moll')}</div>
+        <div class="key-label">${esc(modeLabel)} — Tonart dieses Songs</div>
+      </div>
+    </div>`;
+
+  const chordCards = `
+    <p class="section-label">Akkorde der Tonart ${esc(root)} ${esc(mode===1?'Dur':'Moll')}</p>
+    <div class="chord-grid">
+      ${diat.map(({chord, role}) => `
+        <div class="chord-card">
+          <div class="chord-card-name">${esc(chord)}</div>
+          ${chordSVG(chord)}
+          <div class="chord-card-role">${esc(role)}</div>
+        </div>`).join('')}
+    </div>`;
+
+  const progressions = `
+    <p class="section-label">Typische Akkordfolgen</p>
+    <div class="progressions">
+      ${progs.map(p => `
+        <div class="prog-item">
+          <div class="prog-name">${esc(p.name)}</div>
+          <div class="prog-chords">
+            ${p.chords.map((c,i) => `
+              ${i>0?'<span class="prog-arrow">→</span>':''}
+              <span class="prog-chord">${esc(c)}</span>`).join('')}
+          </div>
+        </div>`).join('')}
+    </div>`;
+
+  document.getElementById('panel-body').innerHTML = meta + keyBadge + chordCards + progressions;
+}
+
+// ─── Init ────────────────────────────────────────────────────────────────────
+async function init() {
+  document.getElementById('redirect-hint').textContent = redirectUri();
+  loadTokens();
+  if (clientId) document.getElementById('client-id-input').value = clientId;
+
+  const p = new URLSearchParams(window.location.search);
+  const code = p.get('code'), state = p.get('state'), err = p.get('error');
+
+  if (err) { showSetupError('Spotify-Fehler: ' + err); return; }
+
+  if (code && state) {
+    if (!clientId) clientId = localStorage.getItem('sp_client_id') || '';
+    await handleCallback(code, state);
+    return;
+  }
+
+  if (accessToken && Date.now() < tokenExpiry) { await enterApp(); return; }
+  if (refreshTok) { const ok = await doRefresh(); if (ok) { await enterApp(); return; } }
+}
+
+init();
+
+// Service Worker registrieren
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
